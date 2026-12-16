@@ -8,7 +8,8 @@ development.
   in the graphics stack.
 - NGG primitive shaders run as Metal mesh pipelines.
 - Guest x86-64 code runs natively on ARM64 through the CPU backend in
-  `third_party/bbcpu` (see Licenses and credits). No Rosetta.
+  `third_party/bbcpu` (see Licenses and credits). The arm64 build uses
+  no Rosetta; a Rosetta executor remains in the tree for x86_64 hosts.
 
 The direct RDNA2-to-MSL Metal path is the original work in this project.
 The CPU backend is imported, and is credited below rather than claimed.
