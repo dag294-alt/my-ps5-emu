@@ -1,0 +1,106 @@
+--- a/src/hle_os/src/hle_stubs.cpp
++++ b/src/hle_os/src/hle_stubs.cpp
+@@ -2047,6 +2047,19 @@
+       if (arg0 == 0ULL || arg1 == 0ULL) {
+         return static_cast<std::int64_t>(kSceKernelErrorEinval);
+       }
++      // PS5_TRACE_COND: sampled trace of the host wait (path, rc, time in
++      // call, running rc totals). Built to catch timedwaits that return
++      // instantly instead of blocking: RenderThread::Sync spins through
++      // this stub at ~1.7M calls/sec in the PPSA03671 stall (Dec 2026),
++      // which a healthy 100 ms wait cannot do. Behavior is unchanged
++      // whether the trace is on or off.
++      static const bool trace_cond = std::getenv("PS5_TRACE_COND") != nullptr;
++      static std::atomic<std::uint64_t> trace_calls{0};
++      static std::atomic<std::uint64_t> trace_rc_ok{0};
++      static std::atomic<std::uint64_t> trace_rc_timeout{0};
++      static std::atomic<std::uint64_t> trace_rc_einval{0};
++      static std::atomic<std::uint64_t> trace_rc_other{0};
++      const auto trace_t0 = std::chrono::steady_clock::now();
+       struct timespec ts {};
+       clock_gettime(CLOCK_REALTIME, &ts);
+       const std::uint64_t usec = arg2;
+@@ -2057,28 +2070,69 @@
+         ts.tv_nsec -= 1000000000L;
+       }
+       auto* sync = ensure_sync_table(sync_table);
++      int wait_rc = -1;  // host rc; -1 until a host wait actually runs
++      const char* wait_path = "noresolve";
++      bool waited = false;
+       if (auto* fc = fast_cond_lookup(sync, arg0, host_pointers_valid, guest_read_u64_hook)) {
+         if (auto* fm = fast_mutex_lookup(sync, arg1, host_pointers_valid, guest_read_u64_hook)) {
+-          const int rc = pthread_cond_timedwait(&fc->cv, &fm->mtx, &ts);
+-          if (rc == ETIMEDOUT) {
+-            return static_cast<std::int64_t>(static_cast<std::int32_t>(kSceKernelErrEtimedout));
+-          }
+-          return rc == 0 ? kOrbisOk : static_cast<std::int64_t>(kSceKernelErrorEinval);
++          wait_rc = pthread_cond_timedwait(&fc->cv, &fm->mtx, &ts);
++          wait_path = "fast";
++          waited = true;
+         }
+       }
+-      auto cond = resolve_or_create_cond(sync, arg0, host_pointers_valid, guest_read_u64_hook,
+-                                         guest_write_u64_hook, guest_mem_user_data, true);
+-      auto mtx = resolve_or_create_mutex(sync, arg1, PTHREAD_MUTEX_DEFAULT, host_pointers_valid,
+-                                         guest_read_u64_hook, guest_write_u64_hook,
+-                                         guest_mem_user_data, true);
+-      if (!cond || !mtx) {
++      if (!waited) {
++        auto cond = resolve_or_create_cond(sync, arg0, host_pointers_valid, guest_read_u64_hook,
++                                           guest_write_u64_hook, guest_mem_user_data, true);
++        auto mtx = resolve_or_create_mutex(sync, arg1, PTHREAD_MUTEX_DEFAULT, host_pointers_valid,
++                                           guest_read_u64_hook, guest_write_u64_hook,
++                                           guest_mem_user_data, true);
++        if (cond && mtx) {
++          wait_rc = pthread_cond_timedwait(&cond->cv, &mtx->mtx, &ts);
++          wait_path = "resolve";
++          waited = true;
++        }
++      }
++      if (trace_cond) {
++        if (wait_rc == 0) {
++          trace_rc_ok.fetch_add(1, std::memory_order_relaxed);
++        } else if (wait_rc == ETIMEDOUT) {
++          trace_rc_timeout.fetch_add(1, std::memory_order_relaxed);
++        } else if (wait_rc == EINVAL) {
++          trace_rc_einval.fetch_add(1, std::memory_order_relaxed);
++        } else {
++          trace_rc_other.fetch_add(1, std::memory_order_relaxed);
++        }
++        const std::uint64_t n = trace_calls.fetch_add(1, std::memory_order_relaxed) + 1;
++        if (n <= 64 || (n % 65536) == 0) {
++          const auto elapsed_us = std::chrono::duration_cast<std::chrono::microseconds>(
++                                      std::chrono::steady_clock::now() - trace_t0)
++                                      .count();
++          std::fprintf(stderr,
++                       "[cond] timedwait #%llu cond=%#llx mutex=%#llx usec=%llu path=%s "
++                       "rc=%d elapsed_us=%lld totals ok=%llu timeout=%llu einval=%llu "
++                       "other=%llu\n",
++                       static_cast<unsigned long long>(n),
++                       static_cast<unsigned long long>(arg0),
++                       static_cast<unsigned long long>(arg1),
++                       static_cast<unsigned long long>(usec), wait_path, wait_rc,
++                       static_cast<long long>(elapsed_us),
++                       static_cast<unsigned long long>(
++                           trace_rc_ok.load(std::memory_order_relaxed)),
++                       static_cast<unsigned long long>(
++                           trace_rc_timeout.load(std::memory_order_relaxed)),
++                       static_cast<unsigned long long>(
++                           trace_rc_einval.load(std::memory_order_relaxed)),
++                       static_cast<unsigned long long>(
++                           trace_rc_other.load(std::memory_order_relaxed)));
++        }
++      }
++      if (!waited) {
+         return static_cast<std::int64_t>(kSceKernelErrorEinval);
+       }
+-      const int rc = pthread_cond_timedwait(&cond->cv, &mtx->mtx, &ts);
+-      if (rc == ETIMEDOUT) {
++      if (wait_rc == ETIMEDOUT) {
+         return static_cast<std::int64_t>(static_cast<std::int32_t>(kSceKernelErrEtimedout));
+       }
+-      return rc == 0 ? kOrbisOk : static_cast<std::int64_t>(kSceKernelErrorEinval);
++      return wait_rc == 0 ? kOrbisOk : static_cast<std::int64_t>(kSceKernelErrorEinval);
+     }
+     case HleStubId::PosixCondTimedwait: {
+       if (arg0 == 0ULL || arg1 == 0ULL || arg2 == 0ULL || !host_pointers_valid) {

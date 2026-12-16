@@ -1,0 +1,104 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "debug",
+      "inherits": "base",
+      "displayName": "Debug (macOS arm64)",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "release",
+      "inherits": "base",
+      "displayName": "Release (macOS arm64)",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "bbcpu-debug",
+      "inherits": "debug",
+      "displayName": "Debug (macOS arm64, bbcpu)",
+      "cacheVariables": {
+        "PS5_ENABLE_BBCPU": "ON"
+      }
+    },
+    {
+      "name": "bbcpu-release",
+      "inherits": "release",
+      "displayName": "Release (macOS arm64, bbcpu)",
+      "cacheVariables": {
+        "PS5_ENABLE_BBCPU": "ON"
+      }
+    },
+    {
+      "name": "rosetta-debug",
+      "inherits": "base",
+      "displayName": "Rosetta 2 Debug (macOS x86_64)",
+      "cacheVariables": {
+        "CMAKE_OSX_ARCHITECTURES": "x86_64",
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "debug",
+      "configurePreset": "debug"
+    },
+    {
+      "name": "release",
+      "configurePreset": "release"
+    },
+    {
+      "name": "rosetta-debug",
+      "configurePreset": "rosetta-debug"
+    },
+    {
+      "name": "bbcpu-debug",
+      "configurePreset": "bbcpu-debug"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "debug",
+      "configurePreset": "debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "release",
+      "configurePreset": "release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "rosetta-debug",
+      "configurePreset": "rosetta-debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "bbcpu-debug",
+      "configurePreset": "bbcpu-debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}
