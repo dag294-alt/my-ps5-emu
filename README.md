@@ -30,7 +30,8 @@ measured evidence.
 The original parts of this project were built from public ISA
 documentation and observed behaviour. Reference projects were consulted
 for facts and semantics only; no code was copied from them. Imported
-third-party code is confined to `third_party/` and credited below.
+third-party code and data are confined to `third_party/` and the
+credited AGC register defaults table, and are credited below.
 
 No game code, game assets, firmware, keys, shader binaries, or captures
 are included in or distributed with this repository. Bring your own
@@ -48,6 +49,8 @@ my-ps5-emu is licensed under the GNU General Public License v3.0
   listed in `third_party/bbcpu/UPSTREAM.md`.
 - `third_party/zydis`: the Zydis disassembler (MIT), included as a git
   submodule.
+- `src/hle_os/src/agc_register_defaults_data.hpp`: AGC register default
+  tables derived from shadPS4 (GPL-2.0-or-later), with thanks.
 
 Clone with submodules:
 
