@@ -34,3 +34,4 @@ WORK_SPLIT.md
 grok-tools/
 /298
 /15
+*.bak*
